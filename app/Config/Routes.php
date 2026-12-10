@@ -12,6 +12,8 @@ $routes->get('achats', 'Achat\\AchatController::index', ['filter' => ['auth', 'c
 $routes->post('achats/session', 'Achat\\AchatController::ouvrir', ['filter' => ['auth', 'csrf']]);
 $routes->post('achats/session/fermer', 'Achat\\AchatController::fermer', ['filter' => ['auth', 'csrf']]);
 $routes->get('api/achats/session', 'Achat\\AchatController::session', ['filter' => 'auth']);
+$routes->get('achats/roles', 'Achat\\AchatController::roles', ['filter' => ['auth', 'csrf']]);
+$routes->post('achats/roles/(:num)', 'Achat\\AchatController::modifierRoles/$1', ['filter' => ['auth', 'csrf']]);
 
 $routes->group('recrutement', ['filter' => 'auth'], static function ($routes) {
     $routes->get('demandes', 'Pages::afficher/recrutement/demandes');
