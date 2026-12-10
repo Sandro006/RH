@@ -23,6 +23,9 @@ if ($session && $session->idEmploye !== null) {
 $icons = Icons::all();
 
 $sections = [
+    'Achats' => [
+        'achats' => ['label' => 'Achat', 'url' => site_url('achats'), 'roles' => Roles::TOUS],
+    ],
     'Pilotage' => [
         'dashboard'   => ['label' => 'Tableau de bord', 'url' => '/dashboard', 'roles' => [Roles::ADMIN, Roles::MANAGER, Roles::RH, Roles::SALARIE, Roles::DIRECTION]],
         'demandes'    => ['label' => 'Demandes de recrutement', 'url' => '/recrutement/demandes', 'roles' => [Roles::ADMIN, Roles::MANAGER, Roles::RH, Roles::RECRUTEUR, Roles::CONTROLE_GESTION]],

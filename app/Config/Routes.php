@@ -8,6 +8,10 @@ $routes->get('candidatures', 'Recrutement\\CandidaturePubliqueController::offres
 $routes->get('candidatures/postuler/(:num)', 'Recrutement\\CandidaturePubliqueController::formulaire/$1');
 $routes->post('api/public/offres/(:num)/candidatures', 'Recrutement\\CandidaturePubliqueController::deposer/$1');
 $routes->get('dashboard', 'Pages::dashboard', ['filter' => 'auth']);
+$routes->get('achats', 'Achat\\AchatController::index', ['filter' => ['auth', 'csrf']]);
+$routes->post('achats/session', 'Achat\\AchatController::ouvrir', ['filter' => ['auth', 'csrf']]);
+$routes->post('achats/session/fermer', 'Achat\\AchatController::fermer', ['filter' => ['auth', 'csrf']]);
+$routes->get('api/achats/session', 'Achat\\AchatController::session', ['filter' => 'auth']);
 
 $routes->group('recrutement', ['filter' => 'auth'], static function ($routes) {
     $routes->get('demandes', 'Pages::afficher/recrutement/demandes');
