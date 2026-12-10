@@ -24,18 +24,31 @@ class AuditService
         ?string $adresseIp = null,
     ): void {
         try {
-            $actionId = $this->actionModel->assurer($action);
-
-            $this->journalAuditModel->inserer([
-                'id_utilisateur' => $idUtilisateur,
-                'action'         => $actionId,
-                'entite'         => $entite,
-                'id_entite'      => $idEntite !== null ? (string) $idEntite : null,
-                'details'        => $this->serialiserDetails($details),
-                'adresse_ip'     => $adresseIp,
-            ]);
+            $this->journaliserObligatoire($idUtilisateur, $action, $entite, $idEntite, $details, $adresseIp);
         } catch (\Throwable $e) {
             log_message('error', 'Journalisation audit impossible : ' . $e->getMessage());
+        }
+    }
+
+    public function journaliserObligatoire(
+        ?int $idUtilisateur,
+        string $action,
+        string $entite,
+        int|string|null $idEntite = null,
+        array|string|null $details = null,
+        ?string $adresseIp = null,
+    ): void {
+        $actionId = $this->actionModel->assurer($action);
+        $idAudit = $this->journalAuditModel->inserer([
+            'id_utilisateur' => $idUtilisateur,
+            'action'         => $actionId,
+            'entite'         => $entite,
+            'id_entite'      => $idEntite !== null ? (string) $idEntite : null,
+            'details'        => $this->serialiserDetails($details),
+            'adresse_ip'     => $adresseIp,
+        ]);
+        if ($idAudit <= 0) {
+            throw new \RuntimeException('Impossible d’écrire dans le journal d’audit.');
         }
     }
 

@@ -39,6 +39,17 @@ final class AchatController extends ApiController
             return redirect()->to(site_url('login'), 303);
         }
 
+        if ($this->sessionAchatCourante($utilisateur) === null) {
+            service('auditService')->journaliserObligatoire(
+                $utilisateur->idUtilisateur,
+                'LOGIN',
+                'achat_session',
+                $utilisateur->idUtilisateur,
+                null,
+                $this->request->getIPAddress(),
+            );
+        }
+
         service('session')->set(self::CLE_SESSION, [
             'idUtilisateur' => $utilisateur->idUtilisateur,
             'dateConnexionRh' => $utilisateur->dateConnexion,
@@ -50,7 +61,20 @@ final class AchatController extends ApiController
 
     public function fermer(): ResponseInterface
     {
+        $utilisateur = SessionUtilisateur::courante();
+        $etaitOuverte = $this->sessionAchatCourante($utilisateur) !== null;
         service('session')->remove(self::CLE_SESSION);
+
+        if ($etaitOuverte) {
+            service('auditService')->journaliser(
+                $utilisateur->idUtilisateur,
+                'LOGOUT',
+                'achat_session',
+                $utilisateur->idUtilisateur,
+                null,
+                $this->request->getIPAddress(),
+            );
+        }
 
         return redirect()->to(site_url('achats'), 303)->withCookies();
     }
@@ -107,8 +131,22 @@ final class AchatController extends ApiController
         }
 
         try {
-            (new AffectationRoleModel(db_connect()))->remplacer($identite['idUtilisateur'], $id, $roles);
+            (new AffectationRoleModel(db_connect()))->remplacer(
+                $identite['idUtilisateur'],
+                $id,
+                $roles,
+                $this->request->getIPAddress(),
+            );
         } catch (AccesRefuseException $e) {
+            service('auditService')->journaliser(
+                $identite['idUtilisateur'],
+                'REFUS',
+                'achat_roles_utilisateur',
+                $id,
+                ['motif' => 'permission_insuffisante'],
+                $this->request->getIPAddress(),
+            );
+
             return $this->erreurRoles($e->getMessage(), 403);
         } catch (DonneesIncoherentesException $e) {
             return $this->erreurRoles($e->getMessage(), 400);
@@ -155,21 +193,16 @@ final class AchatController extends ApiController
     private function identiteCourante(): ?array
     {
         $session = service('session');
-        $achat = $session->get(self::CLE_SESSION);
         $utilisateur = SessionUtilisateur::courante();
-        $maintenant = time();
+        $achat = $this->sessionAchatCourante($utilisateur);
 
-        if ($achat === null || $utilisateur === null
-            || ($achat['idUtilisateur'] ?? null) !== $utilisateur->idUtilisateur
-            || ($achat['dateConnexionRh'] ?? null) !== $utilisateur->dateConnexion
-            || $maintenant - ($achat['derniereActivite'] ?? 0) >= self::INACTIVITE_MAX
-        ) {
+        if ($achat === null) {
             $session->remove(self::CLE_SESSION);
 
             return null;
         }
 
-        $achat['derniereActivite'] = $maintenant;
+        $achat['derniereActivite'] = time();
         $session->set(self::CLE_SESSION, $achat);
         $profil = service('dashboardService')->infosUtilisateur($utilisateur);
 
@@ -178,5 +211,19 @@ final class AchatController extends ApiController
             'identifiant'   => $utilisateur->identifiant,
             'nom'           => $profil['nomComplet'] ?? $utilisateur->identifiant,
         ];
+    }
+
+    private function sessionAchatCourante(?SessionUtilisateur $utilisateur): ?array
+    {
+        $achat = service('session')->get(self::CLE_SESSION);
+        if ($utilisateur === null || !is_array($achat)
+            || ($achat['idUtilisateur'] ?? null) !== $utilisateur->idUtilisateur
+            || ($achat['dateConnexionRh'] ?? null) !== $utilisateur->dateConnexion
+            || time() - ($achat['derniereActivite'] ?? 0) >= self::INACTIVITE_MAX
+        ) {
+            return null;
+        }
+
+        return $achat;
     }
 }

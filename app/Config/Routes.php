@@ -8,12 +8,14 @@ $routes->get('candidatures', 'Recrutement\\CandidaturePubliqueController::offres
 $routes->get('candidatures/postuler/(:num)', 'Recrutement\\CandidaturePubliqueController::formulaire/$1');
 $routes->post('api/public/offres/(:num)/candidatures', 'Recrutement\\CandidaturePubliqueController::deposer/$1');
 $routes->get('dashboard', 'Pages::dashboard', ['filter' => 'auth']);
-$routes->get('achats', 'Achat\\AchatController::index', ['filter' => ['auth', 'csrf']]);
-$routes->post('achats/session', 'Achat\\AchatController::ouvrir', ['filter' => ['auth', 'csrf']]);
-$routes->post('achats/session/fermer', 'Achat\\AchatController::fermer', ['filter' => ['auth', 'csrf']]);
-$routes->get('api/achats/session', 'Achat\\AchatController::session', ['filter' => 'auth']);
-$routes->get('achats/roles', 'Achat\\AchatController::roles', ['filter' => ['auth', 'csrf']]);
-$routes->post('achats/roles/(:num)', 'Achat\\AchatController::modifierRoles/$1', ['filter' => ['auth', 'csrf']]);
+$routes->group('achats', ['namespace' => 'App\\Controllers\\Achat', 'filter' => ['authAchat', 'csrf']], static function ($routes) {
+    $routes->get('/', 'AchatController::index');
+    $routes->post('session', 'AchatController::ouvrir');
+    $routes->post('session/fermer', 'AchatController::fermer');
+    $routes->get('roles', 'AchatController::roles');
+    $routes->post('roles/(:num)', 'AchatController::modifierRoles/$1');
+});
+$routes->get('api/achats/session', 'Achat\\AchatController::session', ['filter' => 'authAchat']);
 
 $routes->group('recrutement', ['filter' => 'auth'], static function ($routes) {
     $routes->get('demandes', 'Pages::afficher/recrutement/demandes');

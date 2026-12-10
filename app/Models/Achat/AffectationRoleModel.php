@@ -7,6 +7,9 @@ namespace App\Models\Achat;
 use App\Exceptions\DonneesIncoherentesException;
 use App\Exceptions\ObjetIntrouvableException;
 use App\Libraries\Achat\PermissionsAchat;
+use App\Libraries\Common\AuditService;
+use App\Models\Common\ActionModel;
+use App\Models\Common\JournalAuditModel;
 use CodeIgniter\Database\BaseConnection;
 use RuntimeException;
 use Throwable;
@@ -46,13 +49,15 @@ final class AffectationRoleModel
         return $utilisateur;
     }
 
-    public function remplacer(int $acteur, int $cible, array $roles): void
+    public function remplacer(int $acteur, int $cible, array $roles, ?string $adresseIp = null): void
     {
         foreach ($roles as $role) {
             if (!is_string($role) || !isset(PermissionsAchat::ROLES[$role])) {
                 throw new DonneesIncoherentesException('Rôle Achat inconnu.');
             }
         }
+        $roles = array_values(array_unique($roles));
+        sort($roles, SORT_STRING);
 
         if (!$this->db->transBegin()) {
             throw new RuntimeException('Transaction des rôles Achat indisponible.');
@@ -63,9 +68,22 @@ final class AffectationRoleModel
             $this->db->query('LOCK TABLE achat_role_utilisateur IN SHARE ROW EXCLUSIVE MODE');
             PermissionsAchat::exigerRole($this->rolesDe($acteur), PermissionsAchat::GERER_ROLES);
             $this->utilisateurActif($cible);
-            $this->db->table(self::TABLE)->where('id_utilisateur', $cible)->delete();
-            foreach (array_unique($roles) as $role) {
-                $this->db->table(self::TABLE)->insert(['id_utilisateur' => $cible, 'role' => $role]);
+            $anciensRoles = $this->rolesDe($cible);
+            if ($anciensRoles !== $roles) {
+                $this->db->table(self::TABLE)->where('id_utilisateur', $cible)->delete();
+                foreach ($roles as $role) {
+                    $this->db->table(self::TABLE)->insert(['id_utilisateur' => $cible, 'role' => $role]);
+                }
+
+                $audit = new AuditService(new JournalAuditModel($this->db), new ActionModel($this->db));
+                $audit->journaliserObligatoire(
+                    $acteur,
+                    'UPDATE',
+                    'achat_roles_utilisateur',
+                    $cible,
+                    ['roles_avant' => $anciensRoles, 'roles_apres' => $roles],
+                    $adresseIp,
+                );
             }
 
             if (!$this->db->transStatus() || !$this->db->transCommit()) {
