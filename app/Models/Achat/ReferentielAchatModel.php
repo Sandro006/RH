@@ -67,7 +67,7 @@ final class ReferentielAchatModel
         return $this->normaliser($type, $ligne);
     }
 
-    public function enregistrer(string $type, ?int $id, array $saisie): void
+    public function enregistrer(string $type, ?int $id, array $saisie): int
     {
         $table = $this->table($type);
         if ($type === 'services') {
@@ -80,10 +80,10 @@ final class ReferentielAchatModel
             throw new DonneesIncoherentesException('Indiquez un code valide et un libellé.');
         }
         $actif = $saisie['actif'] ?? null;
-        if (!in_array($actif, ['0', '1'], true)) {
+        if (!in_array($actif, ['0', '1', false, true], true)) {
             throw new DonneesIncoherentesException('Statut invalide.');
         }
-        $valeurs = ['code' => $code, 'nom' => $nom, 'actif' => $actif === '1'];
+        $valeurs = ['code' => $code, 'nom' => $nom, 'actif' => $actif === '1' || $actif === true];
 
         if ($type === 'fournisseurs') {
             $email = $this->texte($saisie, 'email', 254);
@@ -94,7 +94,8 @@ final class ReferentielAchatModel
             $valeurs += ['email' => $email === '' ? null : $email, 'telephone' => $telephone === '' ? null : $telephone];
         }
         if ($type === 'tva') {
-            $taux = str_replace(',', '.', $this->texte($saisie, 'taux', 6));
+            $taux = $saisie['taux'] ?? '';
+            $taux = is_string($taux) || is_int($taux) || is_float($taux) ? str_replace(',', '.', (string) $taux) : '';
             if (!preg_match('/\A[0-9]{1,3}(?:\.[0-9]{1,2})?\z/', $taux) || $taux > 100) {
                 throw new DonneesIncoherentesException('Le taux de TVA doit être compris entre 0 et 100 %.');
             }
@@ -125,6 +126,8 @@ final class ReferentielAchatModel
         if (!$enregistre) {
             throw new RuntimeException('Impossible d’enregistrer l’entrée de référentiel.');
         }
+
+        return $id ?? (int) $this->db->insertID();
     }
 
     private function table(string $type): string

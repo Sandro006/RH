@@ -115,6 +115,15 @@ final class ConfigurationAchatModel
         foreach (self::CHAMPS as $cle => $champ) {
             [$libelle, $type] = $champ;
             $valeur = $saisie[$cle] ?? null;
+            if ($cle === 'finance_sous_seuil' && is_bool($valeur)) {
+                $valeur = $valeur ? '1' : '0';
+            }
+            if ($type !== 'choix' && (is_int($valeur) || is_float($valeur))) {
+                $valeur = (string) $valeur;
+            }
+            if ($type !== 'choix' && !$champ[4] && array_key_exists($cle, $saisie) && $valeur === null) {
+                $valeur = '';
+            }
             if (!is_string($valeur)) {
                 throw new DonneesIncoherentesException("Valeur invalide pour « {$libelle} ».");
             }

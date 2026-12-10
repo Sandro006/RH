@@ -19,6 +19,8 @@ use CodeIgniter\HTTP\ResponseInterface;
 
 final class ParametresController extends BaseController
 {
+    private array $permissions = [];
+
     public function referentiels(string $type = 'fournisseurs'): ResponseInterface
     {
         $acteur = $this->autoriser(PermissionsAchat::GERER_REFERENTIELS);
@@ -118,6 +120,7 @@ final class ParametresController extends BaseController
             return redirect()->to(site_url('achats'), 303);
         }
         $roles = (new AffectationRoleModel(db_connect()))->rolesDe($utilisateur->idUtilisateur);
+        $this->permissions = PermissionsAchat::pourRoles($roles);
         try {
             PermissionsAchat::exigerRole($roles, $action);
         } catch (AccesRefuseException $e) {
@@ -136,9 +139,10 @@ final class ParametresController extends BaseController
     {
         $donnees['message'] = service('session')->getFlashdata('achat_parametres_message');
 
-        return $this->response->setHeader('Cache-Control', 'no-store')->setBody(view('layouts/app', [
-            'title' => $titre . ' · Gestion RH',
-            'active' => 'achats',
+        return $this->response->setHeader('Cache-Control', 'no-store')->setBody(view('pages/achat/layout', [
+            'title' => $titre,
+            'active' => $vue === 'erreur-parametres' ? '' : 'achats-' . $vue,
+            'permissions' => $this->permissions,
             'breadcrumb' => [['label' => 'Achat', 'url' => site_url('achats')], ['label' => $titre]],
             'content' => view('pages/achat/' . $vue, $donnees),
         ]));

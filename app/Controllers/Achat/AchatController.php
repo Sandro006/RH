@@ -12,6 +12,7 @@ use App\Libraries\Achat\PermissionsAchat;
 use App\Libraries\Achat\SessionAchat;
 use App\Libraries\Common\SessionUtilisateur;
 use App\Models\Achat\AffectationRoleModel;
+use App\Models\Achat\DashboardAchatModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 final class AchatController extends ApiController
@@ -19,13 +20,21 @@ final class AchatController extends ApiController
     public function index(): ResponseInterface
     {
         $identite = $this->identiteCourante();
+        if ($identite !== null) {
+            $identite = $this->avecPermissions($identite);
+        }
+        $dashboard = in_array(PermissionsAchat::LIRE_DASHBOARD, $identite['permissions'] ?? [], true)
+            ? (new DashboardAchatModel(db_connect()))->compteurs()
+            : [];
 
-        return $this->response->setHeader('Cache-Control', 'no-store')->setBody(view('layouts/app', [
-            'title'      => 'Achat · Gestion RH',
+        return $this->response->setHeader('Cache-Control', 'no-store')->setBody(view('pages/achat/layout', [
+            'title'      => 'Achat',
             'active'     => 'achats',
             'breadcrumb' => [['label' => 'Achat']],
+            'permissions' => $identite['permissions'] ?? null,
             'content'    => view('pages/achat/index', [
-                'identite' => $identite === null ? null : $this->avecPermissions($identite),
+                'identite' => $identite,
+                'dashboard' => $dashboard,
             ]),
         ]));
     }
@@ -78,9 +87,13 @@ final class AchatController extends ApiController
         $this->response->setHeader('Cache-Control', 'no-store');
         $identite = $this->identiteCourante();
 
-        return $identite === null
-            ? $this->erreur('SESSION_ACHAT_INACTIVE', 'Ouvrez une session Achat.', 401)
-            : $this->ok(['utilisateur' => $this->avecPermissions($identite)]);
+        if ($identite === null) {
+            return $this->erreur('SESSION_ACHAT_INACTIVE', 'Ouvrez une session Achat.', 401);
+        }
+
+        $this->response->setHeader('X-CSRF-Hash', csrf_hash());
+
+        return $this->ok(['utilisateur' => $this->avecPermissions($identite)]);
     }
 
     public function roles(): ResponseInterface
@@ -91,15 +104,17 @@ final class AchatController extends ApiController
         }
 
         $affectations = new AffectationRoleModel(db_connect());
+        $rolesActeur = $affectations->rolesDe($identite['idUtilisateur']);
+        $permissions = PermissionsAchat::pourRoles($rolesActeur);
         $recherche = $this->request->getGet('q');
         $recherche = is_string($recherche) ? trim($recherche) : '';
         $id = filter_var($this->request->getGet('utilisateur'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
         try {
-            PermissionsAchat::exigerRole($affectations->rolesDe($identite['idUtilisateur']), PermissionsAchat::LIRE_ROLES);
+            PermissionsAchat::exigerRole($rolesActeur, PermissionsAchat::LIRE_ROLES);
             $cible = $id === false ? null : $affectations->utilisateurActif($id);
         } catch (AccesRefuseException | ObjetIntrouvableException $e) {
-            return $this->erreurRoles($e->getMessage(), $e instanceof AccesRefuseException ? 403 : 404);
+            return $this->erreurRoles($e->getMessage(), $e instanceof AccesRefuseException ? 403 : 404, $permissions);
         }
 
         return $this->pageRoles(view('pages/achat/roles', [
@@ -109,6 +124,28 @@ final class AchatController extends ApiController
             'rolesActuels' => $cible === null ? [] : $affectations->rolesDe($id),
             'roles'        => PermissionsAchat::ROLES,
             'message'      => service('session')->getFlashdata('achat_roles_message'),
+        ]), $permissions);
+    }
+
+    public function permissions(): ResponseInterface
+    {
+        $utilisateur = SessionAchat::utilisateurCourant();
+        if ($utilisateur === null) {
+            return redirect()->to(site_url('achats'), 303);
+        }
+
+        $roles = (new AffectationRoleModel(db_connect()))->rolesDe($utilisateur->idUtilisateur);
+        $permissions = PermissionsAchat::pourRoles($roles);
+
+        return $this->response->setHeader('Cache-Control', 'no-store')->setBody(view('pages/achat/layout', [
+            'title' => 'Permissions Achat',
+            'active' => 'achats-permissions',
+            'breadcrumb' => [['label' => 'Achat', 'url' => site_url('achats')], ['label' => 'Permissions']],
+            'permissions' => $permissions,
+            'content' => view('pages/achat/permissions', [
+                'roles' => $roles,
+                'permissions' => $permissions,
+            ]),
         ]));
     }
 
@@ -166,19 +203,26 @@ final class AchatController extends ApiController
         return $identite + ['roles' => $roles, 'permissions' => PermissionsAchat::pourRoles($roles)];
     }
 
-    private function erreurRoles(string $message, int $statut): ResponseInterface
+    private function erreurRoles(string $message, int $statut, ?array $permissions = null): ResponseInterface
     {
+        if ($permissions === null) {
+            $utilisateur = SessionUtilisateur::courante();
+            $permissions = $utilisateur === null
+                ? []
+                : PermissionsAchat::pourRoles((new AffectationRoleModel(db_connect()))->rolesDe($utilisateur->idUtilisateur));
+        }
         $contenu = '<section class="card"><p role="alert">' . esc($message) . '</p><a href="'
             . esc(site_url('achats'), 'attr') . '">Revenir à Achat</a></section>';
 
-        return $this->pageRoles($contenu)->setStatusCode($statut);
+        return $this->pageRoles($contenu, $permissions)->setStatusCode($statut);
     }
 
-    private function pageRoles(string $contenu): ResponseInterface
+    private function pageRoles(string $contenu, array $permissions): ResponseInterface
     {
-        return $this->response->setHeader('Cache-Control', 'no-store')->setBody(view('layouts/app', [
-            'title'      => 'Rôles Achat · Gestion RH',
-            'active'     => 'achats',
+        return $this->response->setHeader('Cache-Control', 'no-store')->setBody(view('pages/achat/layout', [
+            'title'      => 'Rôles Achat',
+            'active'     => 'achats-roles',
+            'permissions' => $permissions,
             'breadcrumb' => [['label' => 'Achat', 'url' => site_url('achats')], ['label' => 'Rôles']],
             'content'    => $contenu,
         ]));

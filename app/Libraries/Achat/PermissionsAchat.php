@@ -12,6 +12,32 @@ final class PermissionsAchat
     public const GERER_ROLES = 'roles.modifier';
     public const GERER_REFERENTIELS = 'referentiels.modifier';
     public const GERER_CONFIGURATION = 'configuration.modifier';
+    public const LIRE_DASHBOARD = 'dashboard.consulter';
+
+    public const LIBELLES = [
+        self::LIRE_ROLES => 'Consulter les affectations de rôles',
+        self::GERER_ROLES => 'Modifier les affectations de rôles',
+        self::GERER_REFERENTIELS => 'Gérer les référentiels Achat',
+        self::GERER_CONFIGURATION => 'Gérer la configuration Achat',
+        self::LIRE_DASHBOARD => 'Consulter le tableau de bord Achat',
+        'demande.creer' => 'Créer une demande d’achat',
+        'demande.modifier' => 'Modifier une demande d’achat',
+        'demande.soumettre' => 'Soumettre une demande d’achat',
+        'demande.annuler' => 'Annuler une demande d’achat',
+        'consultation.gerer' => 'Gérer les consultations fournisseurs',
+        'commande.emettre' => 'Émettre les bons de commande',
+        'surplus.valider_acheteur' => 'Valider un surplus en tant qu’acheteur',
+        'demande.valider_finance' => 'Valider une demande en tant que Finance',
+        'facture.controler' => 'Contrôler une facture',
+        'paiement.enregistrer' => 'Enregistrer un paiement',
+        'surplus.valider_finance' => 'Valider un surplus en tant que Finance',
+        'demande.analyser_stock' => 'Analyser la disponibilité en stock',
+        'reception.enregistrer' => 'Enregistrer une réception',
+        'stock.enregistrer_mouvement' => 'Enregistrer un mouvement de stock',
+        'approbation.decider_n1' => 'Statuer sur une approbation de niveau 1',
+        'approbation.decider_n2' => 'Statuer sur une approbation de niveau 2',
+        'approbation.decider_n3' => 'Statuer sur une approbation de niveau 3',
+    ];
 
     public const ROLES = [
         'administrateur_achat' => 'Administrateur Achat',
@@ -41,6 +67,9 @@ final class PermissionsAchat
         $permissions = [];
         foreach ($roles as $role) {
             array_push($permissions, ...(self::MATRICE[$role] ?? []));
+        }
+        if ($permissions !== []) {
+            $permissions[] = self::LIRE_DASHBOARD;
         }
 
         return array_values(array_unique($permissions));

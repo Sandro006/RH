@@ -23,9 +23,6 @@ if ($session && $session->idEmploye !== null) {
 $icons = Icons::all();
 
 $sections = [
-    'Achats' => [
-        'achats' => ['label' => 'Achat', 'url' => site_url('achats'), 'roles' => Roles::TOUS],
-    ],
     'Pilotage' => [
         'dashboard'   => ['label' => 'Tableau de bord', 'url' => '/dashboard', 'roles' => [Roles::ADMIN, Roles::MANAGER, Roles::RH, Roles::SALARIE, Roles::DIRECTION]],
         'demandes'    => ['label' => 'Demandes de recrutement', 'url' => '/recrutement/demandes', 'roles' => [Roles::ADMIN, Roles::MANAGER, Roles::RH, Roles::RECRUTEUR, Roles::CONTROLE_GESTION]],
@@ -75,8 +72,7 @@ $sections = [
     ],
     ];  
 
-function peutVoirLien(?string $roleUtilisateur, ?string $departementUtilisateur, array $lien): bool
-{
+$peutVoirLien = static function (array $lien) use ($roleUtilisateur, $departementUtilisateur): bool {
     if ($roleUtilisateur === null) {
         return false;
     }
@@ -91,16 +87,18 @@ function peutVoirLien(?string $roleUtilisateur, ?string $departementUtilisateur,
         return false;
     }
     return true;
-}
+};
 ?>
 <aside class="sidebar">
     <nav>
+        <?php if ($session !== null && (isset($menuAchat) || in_array($roleUtilisateur, Roles::TOUS, true))): ?>
+            <?= view('pages/achat/menu', [
+                'liens' => $menuAchat ?? ['achats' => ['Achat', 'achats']],
+                'active' => $active ?? '',
+            ]) ?>
+        <?php endif; ?>
         <?php foreach ($sections as $section => $liens): ?>
-            <?php 
-            $liensVisibles = array_filter($liens, function($lien) use ($roleUtilisateur, $departementUtilisateur) {
-                return peutVoirLien($roleUtilisateur, $departementUtilisateur, $lien);
-            });
-            ?>
+            <?php $liensVisibles = array_filter($liens, $peutVoirLien); ?>
             <?php if (!empty($liensVisibles)): ?>
                 <div class="sidebar-label"><?= esc($section) ?></div>
                 <?php foreach ($liensVisibles as $cle => $lien): ?>

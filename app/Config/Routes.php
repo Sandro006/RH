@@ -14,11 +14,27 @@ $routes->group('achats', ['namespace' => 'App\\Controllers\\Achat', 'filter' => 
     $routes->post('session/fermer', 'AchatController::fermer');
     $routes->get('roles', 'AchatController::roles');
     $routes->post('roles/(:num)', 'AchatController::modifierRoles/$1');
+    $routes->get('permissions', 'AchatController::permissions');
     $routes->get('referentiels', 'ParametresController::referentiels');
     $routes->match(['get', 'post'], 'referentiels/(:segment)', 'ParametresController::referentiels/$1');
     $routes->match(['get', 'post'], 'configuration', 'ParametresController::configuration');
 });
-$routes->get('api/achats/session', 'Achat\\AchatController::session', ['filter' => 'authAchat']);
+$routes->group('api/achats', ['namespace' => 'App\\Controllers\\Achat', 'filter' => ['authAchat', 'csrfAchatApi']], static function ($routes) {
+    $routes->get('session', 'AchatController::session');
+    $routes->get('utilisateurs', 'ApiAchatController::utilisateurs');
+    $routes->get('utilisateurs/(:num)/roles', 'ApiAchatController::rolesUtilisateur/$1');
+    $routes->put('utilisateurs/(:num)/roles', 'ApiAchatController::modifierRoles/$1');
+    $routes->get('roles', 'ApiAchatController::roles');
+    $routes->get('permissions', 'ApiAchatController::permissions');
+    $routes->get('referentiels', 'ApiAchatController::referentiels');
+    $routes->get('referentiels/(:segment)', 'ApiAchatController::lireReferentiel/$1');
+    $routes->get('referentiels/(:segment)/(:num)', 'ApiAchatController::lireReferentiel/$1/$2');
+    $routes->post('referentiels/(:segment)', 'ApiAchatController::enregistrerReferentiel/$1');
+    $routes->put('referentiels/(:segment)/(:num)', 'ApiAchatController::enregistrerReferentiel/$1/$2');
+    $routes->get('configuration', 'ApiAchatController::configuration');
+    $routes->put('configuration', 'ApiAchatController::modifierConfiguration');
+    $routes->get('dashboard', 'ApiAchatController::dashboard');
+});
 
 $routes->group('recrutement', ['filter' => 'auth'], static function ($routes) {
     $routes->get('demandes', 'Pages::afficher/recrutement/demandes');

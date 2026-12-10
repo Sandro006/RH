@@ -1,31 +1,39 @@
-<?= view('partials/page-heading', ['heading' => 'Achat']) ?>
+<?= view('partials/page-heading', ['heading' => $identite === null ? 'Connexion Achat' : 'Achat']) ?>
 
 <section class="card">
     <?php if ($identite === null): ?>
+        <p>Utilisez votre compte Gestion RH pour ouvrir une session Achat.</p>
         <form method="post" action="<?= esc(site_url('achats/session'), 'attr') ?>">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn-primary">Ouvrir ma session Achat</button>
         </form>
     <?php else: ?>
         <p>Connecté en tant que <?= esc($identite['nom']) ?>.</p>
-        <p>Rôles Achat
-            <?= $identite['roles'] === [] ? 'Aucun rôle attribué' : esc(implode(', ', array_map(
+        <p><?= $identite['roles'] === [] ? 'Aucun rôle Achat attribué.' : esc(implode(', ', array_map(
                 static fn (string $role): string => \App\Libraries\Achat\PermissionsAchat::ROLES[$role],
                 $identite['roles']
             ))) ?>
         </p>
-        <?php if (in_array(\App\Libraries\Achat\PermissionsAchat::LIRE_ROLES, $identite['permissions'], true)): ?>
-            <p><a href="<?= esc(site_url('achats/roles'), 'attr') ?>">Gérer les rôles Achat</a></p>
-        <?php endif; ?>
-        <?php if (in_array(\App\Libraries\Achat\PermissionsAchat::GERER_REFERENTIELS, $identite['permissions'], true)): ?>
-            <p><a href="<?= esc(site_url('achats/referentiels'), 'attr') ?>">Gérer les référentiels Achat</a></p>
-        <?php endif; ?>
-        <?php if (in_array(\App\Libraries\Achat\PermissionsAchat::GERER_CONFIGURATION, $identite['permissions'], true)): ?>
-            <p><a href="<?= esc(site_url('achats/configuration'), 'attr') ?>">Configurer Achat</a></p>
-        <?php endif; ?>
         <form method="post" action="<?= esc(site_url('achats/session/fermer'), 'attr') ?>">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn-secondary">Fermer ma session Achat</button>
         </form>
     <?php endif; ?>
 </section>
+
+<?php if ($dashboard !== []): ?>
+    <h2>Tableau de bord Achat</h2>
+    <?php foreach ($dashboard as $groupe): ?>
+        <section class="card">
+            <h3><?= esc($groupe['libelle']) ?></h3>
+            <dl class="form-grid">
+                <?php foreach ($groupe['compteurs'] as $compteur): ?>
+                    <div>
+                        <dt><?= esc($compteur['libelle']) ?></dt>
+                        <dd><?= $compteur['total'] === null ? 'Module indisponible' : esc(number_format($compteur['total'], 0, ',', ' ')) ?></dd>
+                    </div>
+                <?php endforeach; ?>
+            </dl>
+        </section>
+    <?php endforeach; ?>
+<?php endif; ?>
