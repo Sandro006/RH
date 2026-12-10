@@ -14,6 +14,9 @@ $routes->group('achats', ['namespace' => 'App\\Controllers\\Achat', 'filter' => 
     $routes->post('session/fermer', 'AchatController::fermer');
     $routes->get('roles', 'AchatController::roles');
     $routes->post('roles/(:num)', 'AchatController::modifierRoles/$1');
+    $routes->get('referentiels', 'ParametresController::referentiels');
+    $routes->match(['get', 'post'], 'referentiels/(:segment)', 'ParametresController::referentiels/$1');
+    $routes->match(['get', 'post'], 'configuration', 'ParametresController::configuration');
 });
 $routes->get('api/achats/session', 'Achat\\AchatController::session', ['filter' => 'authAchat']);
 

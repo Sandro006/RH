@@ -9,15 +9,13 @@ use App\Exceptions\AccesRefuseException;
 use App\Exceptions\DonneesIncoherentesException;
 use App\Exceptions\ObjetIntrouvableException;
 use App\Libraries\Achat\PermissionsAchat;
+use App\Libraries\Achat\SessionAchat;
 use App\Libraries\Common\SessionUtilisateur;
 use App\Models\Achat\AffectationRoleModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 final class AchatController extends ApiController
 {
-    private const CLE_SESSION = 'session_achat';
-    private const INACTIVITE_MAX = 1800;
-
     public function index(): ResponseInterface
     {
         $identite = $this->identiteCourante();
@@ -39,7 +37,7 @@ final class AchatController extends ApiController
             return redirect()->to(site_url('login'), 303);
         }
 
-        if ($this->sessionAchatCourante($utilisateur) === null) {
+        if (!SessionAchat::estOuverte($utilisateur)) {
             service('auditService')->journaliserObligatoire(
                 $utilisateur->idUtilisateur,
                 'LOGIN',
@@ -50,11 +48,7 @@ final class AchatController extends ApiController
             );
         }
 
-        service('session')->set(self::CLE_SESSION, [
-            'idUtilisateur' => $utilisateur->idUtilisateur,
-            'dateConnexionRh' => $utilisateur->dateConnexion,
-            'derniereActivite' => time(),
-        ]);
+        SessionAchat::enregistrer($utilisateur);
 
         return redirect()->to(site_url('achats'), 303)->withCookies();
     }
@@ -62,8 +56,8 @@ final class AchatController extends ApiController
     public function fermer(): ResponseInterface
     {
         $utilisateur = SessionUtilisateur::courante();
-        $etaitOuverte = $this->sessionAchatCourante($utilisateur) !== null;
-        service('session')->remove(self::CLE_SESSION);
+        $etaitOuverte = $utilisateur !== null && SessionAchat::estOuverte($utilisateur);
+        SessionAchat::fermer();
 
         if ($etaitOuverte) {
             service('auditService')->journaliser(
@@ -192,18 +186,11 @@ final class AchatController extends ApiController
 
     private function identiteCourante(): ?array
     {
-        $session = service('session');
-        $utilisateur = SessionUtilisateur::courante();
-        $achat = $this->sessionAchatCourante($utilisateur);
-
-        if ($achat === null) {
-            $session->remove(self::CLE_SESSION);
-
+        $utilisateur = SessionAchat::utilisateurCourant();
+        if ($utilisateur === null) {
             return null;
         }
 
-        $achat['derniereActivite'] = time();
-        $session->set(self::CLE_SESSION, $achat);
         $profil = service('dashboardService')->infosUtilisateur($utilisateur);
 
         return [
@@ -211,19 +198,5 @@ final class AchatController extends ApiController
             'identifiant'   => $utilisateur->identifiant,
             'nom'           => $profil['nomComplet'] ?? $utilisateur->identifiant,
         ];
-    }
-
-    private function sessionAchatCourante(?SessionUtilisateur $utilisateur): ?array
-    {
-        $achat = service('session')->get(self::CLE_SESSION);
-        if ($utilisateur === null || !is_array($achat)
-            || ($achat['idUtilisateur'] ?? null) !== $utilisateur->idUtilisateur
-            || ($achat['dateConnexionRh'] ?? null) !== $utilisateur->dateConnexion
-            || time() - ($achat['derniereActivite'] ?? 0) >= self::INACTIVITE_MAX
-        ) {
-            return null;
-        }
-
-        return $achat;
     }
 }

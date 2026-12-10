@@ -10,6 +10,8 @@ final class PermissionsAchat
 {
     public const LIRE_ROLES = 'roles.consulter';
     public const GERER_ROLES = 'roles.modifier';
+    public const GERER_REFERENTIELS = 'referentiels.modifier';
+    public const GERER_CONFIGURATION = 'configuration.modifier';
 
     public const ROLES = [
         'administrateur_achat' => 'Administrateur Achat',
@@ -23,7 +25,7 @@ final class PermissionsAchat
     ];
 
     private const MATRICE = [
-        'administrateur_achat' => [self::LIRE_ROLES, self::GERER_ROLES, 'referentiels.modifier', 'configuration.modifier'],
+        'administrateur_achat' => [self::LIRE_ROLES, self::GERER_ROLES, self::GERER_REFERENTIELS, self::GERER_CONFIGURATION],
         'demandeur'            => ['demande.creer', 'demande.modifier', 'demande.soumettre', 'demande.annuler'],
         'acheteur'             => ['consultation.gerer', 'commande.emettre', 'surplus.valider_acheteur'],
         'finance'              => ['demande.valider_finance', 'facture.controler', 'paiement.enregistrer', 'surplus.valider_finance'],
