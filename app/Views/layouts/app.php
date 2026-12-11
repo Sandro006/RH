@@ -6,7 +6,7 @@
 <body>
     <?= view('partials/header') ?>
     <div class="app-shell">
-        <?= view('partials/sidebar', ['active' => $active ?? '']) ?>
+        <?= view('partials/sidebar', ['active' => $active ?? '', 'menuAchat' => $menuAchat ?? null]) ?>
         <main class="main">
             <?= view('partials/breadcrumb', ['items' => $breadcrumb ?? []]) ?>
             <?= $content ?>

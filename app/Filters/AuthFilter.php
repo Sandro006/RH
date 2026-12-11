@@ -31,6 +31,9 @@ class AuthFilter implements FilterInterface
 
         if ($compte === null || !$compte->actif) {
             service('sessionManager')->detruire();
+            if ($compte !== null) {
+                $this->surCompteDesactive($session->idUtilisateur, $request);
+            }
 
             return $this->nonAuthentifie($request);
         }
@@ -61,6 +64,10 @@ class AuthFilter implements FilterInterface
     }
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
+    {
+    }
+
+    protected function surCompteDesactive(int $idUtilisateur, RequestInterface $request): void
     {
     }
 
